@@ -1,0 +1,2 @@
+# AA_SCP_Realtime_Converter
+SCP財団の執筆を支援する、Markdown記法・Wikidot構文・HTMLプレビューをリアルタイム変換するツール
