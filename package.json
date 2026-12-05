@@ -1,0 +1,45 @@
+{
+  "name": "aa-scp-realtime-converter",
+  "productName": "AA SCPリアルタイムコンバーター",
+  "version": "1.0.0",
+  "description": "SCP財団創作支援ツール: Markdown記法 と Wikidot構文のリアルタイム相互変換 + Wikidot風プレビュー",
+  "main": "main.js",
+  "author": "",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --win --dir",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "jp.scp.aascp-realtime-converter",
+    "productName": "AA SCPリアルタイムコンバーター",
+    "artifactName": "Setup_AA_SCP_Realtime_Converter_${version}.${ext}",
+    "executableName": "AA_SCP_Realtime_Converter",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "財団ロゴ.svg",
+      "LICENSE",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AA SCPリアルタイムコンバーター"
+    }
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  }
+}

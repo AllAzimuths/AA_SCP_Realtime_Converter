@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<!--
+  AA SCPリアルタイムコンバーター v1.0.0
+  Copyright (c) 2026 AllAzimuths
+  プログラムコード（変換エンジン・UI制御のJavaScript）: MIT License
+  文章・画像等の創作部分（対応表・ヘルプ文・サンプル文・ロゴ画像・プレビューの見た目等）: CC BY-SA 3.0
+  （いずれも LICENSE 参照）
+-->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AA SCPリアルタイムコンバーター v1.0.0</title>
+<style>
+  :root{--bg:#f0f0f0;--panel:#fff;--border:#ccc;--accent:#901;--header-h:54px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;background:var(--bg);height:100vh;display:flex;flex-direction:column}
+  header{height:var(--header-h);background:#660000;color:#eee;display:flex;align-items:center;gap:8px;padding:0 14px;flex-shrink:0}
+  header .logo{width:34px;height:34px;flex:none}
+  header .logo img{width:100%;height:100%;display:block;filter:brightness(0) invert(1)}
+  header h1{font-size:15px;margin:0;font-weight:700}
+  header .sub{font-size:11px;color:#bbb}
+  header .spacer{flex:1}
+  header button,header label.btn{background:#222;color:#eee;border:1px solid #444;border-radius:0;padding:6px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+  header button:hover{background:#333}
+  main{flex:1;display:flex;min-height:0}
+  #left{width:46%;min-width:280px;max-width:75%;display:flex;flex-direction:column;min-height:0;flex-shrink:0}
+  #dividerV{width:7px;flex:none;cursor:col-resize;background:#cfcfcf;border-left:1px solid #bbb;border-right:1px solid #bbb}
+  #dividerV:hover{background:#a9c6e8}
+  #dividerH{height:7px;flex:none;cursor:row-resize;background:#cfcfcf;border-top:1px solid #bbb;border-bottom:1px solid #bbb}
+  #dividerH:hover{background:#a9c6e8}
+  .pane{display:flex;flex-direction:column;min-height:120px;overflow:hidden}
+  #mdPane{flex:1}
+  #wdPane{flex:1;min-height:120px}
+  .pane-head{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#e9e9e9;border-bottom:1px solid var(--border);font-size:12px;flex-wrap:wrap}
+  .pane-head .tag{font-size:10px;background:#333;color:#fff;border-radius:4px;padding:2px 6px}
+  .pane-head .tag.md{background:#2456a6}.pane-head .tag.wd{background:#7a1010}
+  .pane-head .count{margin-left:auto;color:#666;font-size:11px}
+  .pane-head button{font-size:11px;padding:3px 8px;border-radius:0;border:1px solid #bbb;background:#fff;cursor:pointer}
+  textarea{flex:1;resize:none;border:0;outline:none;padding:10px;font-family:Consolas,"Noto Sans Mono",monospace;font-size:13px;line-height:1.6;background:var(--panel)}
+  #mdInput{background:#fbfdff}#wdInput{background:#fffdf7}
+  #right{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff}
+  #previewBar{display:flex;align-items:center;padding:6px 10px;background:#e9e9e9;border-bottom:1px solid var(--border);font-size:12px;gap:8px}
+  #previewBar .dot{width:8px;height:8px;border-radius:50%;background:#2c7}
+  #titleBar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fff;border-bottom:1px solid var(--border);font-size:12px}
+  #pageTitle{flex:1;min-width:0;padding:5px 10px;font-size:14px;font-weight:700;border:1px solid #bbb;border-radius:5px;outline:none}
+  #pageTitle:focus{border-color:#2456a6}
+  #previewScroll{flex:1;overflow:auto}
+  .scp-page{max-width:760px;margin:0 auto;padding:0 0 60px}
+  .scp-topbar{background:#660000;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
+  .scp-topbar .mark{width:44px;height:44px;flex:none}
+  .scp-topbar .mark img{width:100%;height:100%;display:block;filter:brightness(0) invert(1)}
+  .scp-topbar .t1{font-size:20px;font-weight:800}.scp-topbar .t2{font-size:11px;color:#ccc}
+  .scp-title{margin:18px;font-size:24px;font-weight:800;border-bottom:2px solid #901;padding-bottom:6px}
+  .scp-body{margin:0 18px;font-size:14px;line-height:1.9;color:#111;font-family:Verdana, Geneva, Arial, Helvetica, sans-serif}
+  /* CJKは指定なし=ブラウザ既定サンセリフ (SCP-JPのSigma-9と同一挙動)。Meiryo等を指定すると
+     Chromiumが合成斜体を適用せず //斜体// が直立に見えるため、CJKフォントは指定しない */
+  .scp-body h1{color:#901;margin:1.4em 0 .6em}
+  .scp-body h2,.scp-body h3,.scp-body h4,.scp-body h5,.scp-body h6{color:#111;margin:1.4em 0 .6em}
+  .scp-body p{margin:.8em 0}
+  .scp-body blockquote{border:1px dashed #999;background:#f9f9f9;margin:12px 0;padding:8px 12px}
+  .scp-body pre{background:#1e1e1e;color:#d6deeb;padding:12px;border-radius:6px;overflow:auto;font-size:12.5px}
+  .scp-body code.inline{background:#eee;border:1px solid #ddd;border-radius:4px;padding:0 4px}
+  .scp-body table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13px}
+  .scp-body th,.scp-body td{border:1px solid #999;padding:6px 8px}
+  .scp-body th{background:#eee}
+  .scp-body hr{border:none;border-top:2px solid #901;margin:20px 0}
+  .scp-body ul,.scp-body ol{margin:.6em 0 .6em 1.4em}
+  .scp-body img{max-width:100%;border:1px solid #ccc}
+  .scp-body a{color:#0645ad}
+  .scp-body dl{margin:12px 0;border:1px solid #ddd;background:#fafafa;padding:8px 12px}
+  .scp-body dt{font-weight:700}.scp-body dd{margin:2px 0 8px 1.2em}
+  .scp-body .spoiler{background:#000;color:#000;border-radius:3px;padding:0 4px}
+  .scp-body .spoiler:hover{color:#fff}
+  .scp-body .math{display:block;background:#f4f4f8;border:1px solid #ccd;padding:10px;margin:12px 0;font-family:monospace;overflow:auto}
+  .scp-body .math-inline{font-family:monospace;background:#f4f4f8;padding:0 4px;border:1px solid #dde}
+  .scp-body .toc-box{border:1px solid #aaa;background:#f9f9f9;padding:8px 14px;margin:12px 0;font-size:13px}
+  .scp-body .footnotes{border-top:1px solid #999;margin-top:18px;padding-top:6px;font-size:12px;color:#333}
+  .scp-body .include-box{border:1px dashed #888;background:#f2f2f2;color:#555;font-size:12px;padding:8px 12px;margin:12px 0;font-family:monospace}
+  .scp-body .gallery-grid{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+  .scp-body .gallery-grid img{width:140px;height:140px;object-fit:cover}
+  .wd-tabs{margin:12px 0;border:1px solid #aaa;border-radius:6px;overflow:hidden}
+  .wd-tabs input{display:none}
+  .wd-tabs label{display:inline-block;padding:6px 14px;background:#eee;border-right:1px solid #aaa;cursor:pointer;font-size:13px;font-weight:700}
+  .wd-tabs .tabpane{display:none;padding:10px 12px;border-top:1px solid #aaa}
+  details.wikidot-collapsible{border:1px solid #aaa;border-radius:6px;margin:12px 0;background:#fafafa}
+  details.wikidot-collapsible summary{cursor:pointer;padding:8px 12px;background:#eee;font-weight:700}
+  details.wikidot-collapsible .inner{padding:8px 12px}
+  footer{font-size:11px;color:#666;padding:4px 10px;background:#e4e4e4;border-top:1px solid var(--border);display:flex;gap:12px}
+  #toast{position:fixed;bottom:34px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:8px;font-size:12px;display:none;z-index:99}
+  #helpOverlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:50;align-items:center;justify-content:center}
+  #confirmOverlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:60;align-items:center;justify-content:center}
+  #confirmBox{background:#fff;border-radius:10px;padding:20px 26px;min-width:320px;max-width:90%;text-align:center;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+  #confirmBox .row{margin-top:16px;display:flex;gap:12px;justify-content:center}
+  #confirmBox button{padding:6px 30px;border-radius:0;border:1px solid #999;background:#fff;cursor:pointer;font-size:14px}
+  #confirmYes{background:#2456a6 !important;color:#fff !important;border-color:#2456a6 !important}
+  #aboutOverlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:60;align-items:center;justify-content:center}
+  #aboutBox{background:#fff;border-radius:10px;padding:20px 26px;min-width:340px;max-width:90%;text-align:center;font-size:13px;line-height:1.8;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+  #aboutBox .row{margin-top:14px;display:flex;gap:12px;justify-content:center}
+  #aboutBox button{padding:6px 30px;border-radius:0;border:1px solid #999;background:#fff;cursor:pointer;font-size:14px}
+  #aboutBox .appname{font-size:16px;font-weight:800}
+  #helpBox{background:#fff;max-width:860px;width:92%;max-height:86%;overflow:auto;border-radius:10px;padding:18px 22px;font-size:13px}
+  #helpBox table{border-collapse:collapse;width:100%;font-size:12px}
+  #helpBox th,#helpBox td{border:1px solid #bbb;padding:5px 8px;text-align:left;vertical-align:top}
+  #helpBox th{background:#eee}
+  #helpBox code{background:#f4f4f4;padding:0 4px;border:1px solid #ddd;border-radius:3px}
+  @media (max-width:800px){main{flex-direction:column}#left{width:100%;max-width:none}#dividerV,#dividerH{display:none}#mdPane{height:220px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><img src="財団ロゴ.svg" alt="SCP"></div>
+<div><h1>AA SCPリアルタイムコンバーター <span style="font-size:11px;color:#999">v1.0.0</span></h1><div class="sub">左上:Markdown ／ 左下:Wikidot ／ 右:Wikidot風プレビュー（リアルタイム）</div></div>
+  <div class="spacer"></div>
+  <label class="btn" for="fileInput">md読込</label>
+  <input type="file" id="fileInput" accept=".md,.markdown,.txt" style="display:none">
+  <label class="btn" for="fileInputTxt">txt読込</label>
+  <input type="file" id="fileInputTxt" accept=".txt,.text" style="display:none">
+  <button id="btnHelp">対応表</button>
+  <button id="btnSample">対応構文サンプル</button>
+  <button id="btnClear">クリア</button>
+</header>
+<main>
+  <div id="left">
+    <section class="pane" id="mdPane">
+      <div class="pane-head"><strong>Markdown入力</strong><span class="tag md">md</span><span class="count" id="mdCount">0 文字</span>
+        <button id="mdCopy">コピー</button><button id="mdSave">保存</button></div>
+      <textarea id="mdInput" placeholder="ここにMarkdown記法で入力。" spellcheck="false"># 見出し1
+
+**太字**、*斜体*、[リンク](https://example.com)</textarea>
+    </section>
+    <div id="dividerH" title="ドラッグで高さ変更"></div>
+    <section class="pane" id="wdPane">
+      <div class="pane-head"><strong>Wikidot入力</strong><span class="tag wd">wikidot</span><span class="count" id="wdCount">0 文字</span>
+        <button id="wdCopy">コピー</button><button id="wdSave">保存</button></div>
+      <textarea id="wdInput" placeholder="ここにWikidot構文で入力。" spellcheck="false"></textarea>
+    </section>
+  </div>
+  <div id="dividerV" title="ドラッグで幅変更"></div>
+  <div id="right">
+    <div id="previewBar"><span class="dot"></span><strong>Wikidot風プレビュー</strong><span style="color:#666">（Wikidot構文→HTML）</span></div>
+    <div id="titleBar"><label for="pageTitle">ページタイトル</label><input id="pageTitle" type="text" value="SCP-XXX-JP"></div>
+    <div id="previewScroll"><div class="scp-page">
+      <div class="scp-topbar"><div class="mark"><img src="財団ロゴ.svg" alt="SCP"></div><div><div class="t1">SCP FOUNDATION JP</div><div class="t2">Secure, Contain, Protect — Wikidot風モックプレビュー</div></div></div>
+      <div class="scp-title" id="pvTitle">SCP-XXX-JP</div>
+      <div class="scp-body" id="preview"></div>
+    </div></div>
+  </div>
+</main>
+<footer><span>SCP財団のロゴマーク「Logo SCP Foundation」はAelanna氏によって制作され、CC BY-SA 3.0に基き使用しています。</span></footer>
+<div id="toast"></div>
+<div id="confirmOverlay"><div id="confirmBox"><p id="confirmMsg"></p><div class="row"><button id="confirmYes">はい</button><button id="confirmNo">いいえ</button></div></div></div>
+<div id="aboutOverlay"><div id="aboutBox"><div class="appname">AA SCPリアルタイムコンバーター v1.0.0</div><div>Markdown記法 ⇔ Wikidot構文のリアルタイム相互変換 + Wikidot風プレビュー</div><div style="color:#666">左上: Markdown入力 / 左下: Wikidot入力 / 右: プレビュー</div><div class="row"><button id="aboutClose">閉じる</button></div></div></div>
+<div id="helpOverlay"><div id="helpBox">
+  <h2>Wikidot構文 ⇔ Markdown記法 対応表 <button id="btnHelpClose" style="float:right">閉じる</button></h2>
+  <p>md側は GitHub / Notion / Discord 風の記法を許容します。Wikidot独自要素（include・module等）はmd側では原文パススルー／プレースホルダ表示になります。</p>
+  <table>
+    <tr><th>機能</th><th>Wikidot構文</th><th>Markdown記法</th></tr>
+    <tr><td>見出し1〜6</td><td><code>+ 〜 ++++++</code></td><td><code># 〜 ######</code></td></tr>
+    <tr><td>太字</td><td><code>**太字**</code></td><td><code>**太字**</code></td></tr>
+    <tr><td>斜体</td><td><code>//斜体//</code></td><td><code>*斜体*</code></td></tr>
+    <tr><td>下線</td><td><code>__下線__</code></td><td><code>&lt;u&gt;下線&lt;/u&gt;</code></td></tr>
+    <tr><td>取消線</td><td><code>--取消--</code></td><td><code>~~取消~~</code> (Discord共通)</td></tr>
+    <tr><td>等幅</td><td><code>{{code}}</code> / <code>@@raw@@</code></td><td><code>`code`</code></td></tr>
+    <tr><td>上付き/下付き</td><td><code>^^上^^</code> / <code>,,下,,</code></td><td><code>&lt;sup&gt;上&lt;/sup&gt;</code> / <code>&lt;sub&gt;下&lt;/sub&gt;</code></td></tr>
+    <tr><td>文字色</td><td><code>##red|赤##</code></td><td><code>&lt;span style="color:red"&gt;赤&lt;/span&gt;</code></td></tr>
+    <tr><td>文字サイズ</td><td><code>[[size larger]]大[[/size]]</code></td><td><code>&lt;big&gt;大&lt;/big&gt;</code> / <code>&lt;span style="font-size:150%"&gt;</code></td></tr>
+    <tr><td>ハイライト</td><td><code>[[span style="background:#fffd7a"]]蛍光[[/span]]</code></td><td><code>==蛍光==</code> (Obsidian/Notion風)</td></tr>
+    <tr><td>スポイラー</td><td><code>[[span class="spoiler"]]黒塗り[[/span]]</code></td><td><code>||黒塗り||</code> (Discord風)</td></tr>
+    <tr><td>ルビ</td><td><code>[[span class="ruby"]]漢[[span class="rt"]]かん[[/span]][[/span]]</code></td><td><code>&lt;ruby&gt;漢&lt;rt&gt;かん&lt;/rt&gt;&lt;/ruby&gt;</code></td></tr>
+    <tr><td>リンク</td><td><code>[[[url|文字]]]</code> / <code>[url 文字]</code></td><td><code>[文字](url)</code></td></tr>
+    <tr><td>ページ内リンク</td><td><code>[#anchor 文字]</code> / <code>[[# anchor]]</code></td><td><code>[文字](#anchor)</code> / <code>&lt;a id="anchor"&gt;&lt;/a&gt;</code></td></tr>
+    <tr><td>画像</td><td><code>[[image url alt="説明"]]</code></td><td><code>![説明](url)</code> / <code>&lt;img&gt;</code></td></tr>
+    <tr><td>画像寄せ</td><td><code>[[=image …]]</code> <code>[[&lt;image …]]</code> <code>[[&gt;image …]]</code></td><td><code>&lt;!-- align:center --&gt;![説明](url)</code> 等</td></tr>
+    <tr><td>箇条書き/番号付き</td><td><code>*</code> <code>**</code> / <code>#</code> <code>##</code></td><td><code>-</code> / <code>1.</code>（2スペースでネスト）</td></tr>
+    <tr><td>定義リスト</td><td><code>: 用語 : 定義</code></td><td><code>用語</code>改行<code>: 定義</code></td></tr>
+    <tr><td>引用</td><td><code>&gt; 引用</code> / <code>[[quote]]…[[/quote]]</code></td><td><code>&gt; 引用</code></td></tr>
+    <tr><td>水平線</td><td><code>----</code></td><td><code>---</code></td></tr>
+    <tr><td>コードブロック</td><td><code>[[code type="py"]]…[[/code]]</code></td><td><code>```py…```</code></td></tr>
+    <tr><td>表</td><td><code>||~ 見出し || 値 ||</code></td><td><code>| 見出し | 値 |</code>＋区切り行</td></tr>
+    <tr><td>高度な表</td><td><code>[[table]][[row]][[cell]]…</code></td><td><code>&lt;table&gt;…</code> パススルー（相互）</td></tr>
+    <tr><td>折りたたみ</td><td><code>[[collapsible show="開く"]]…[[/collapsible]]</code></td><td><code>&lt;details&gt;&lt;summary&gt;開く&lt;/summary&gt;…</code> (GitHub風)</td></tr>
+    <tr><td>中央/左/右/均等</td><td><code>[[=]]…[[/=]]</code> <code>[[&lt;]]</code> <code>[[&gt;]]</code> <code>[[==]]</code></td><td><code>&lt;div align="center"&gt;…</code> / <code>&lt;center&gt;</code></td></tr>
+    <tr><td>汎用div</td><td><code>[[div style="…"]]…[[/div]]</code></td><td><code>&lt;div style="…"&gt;…</code></td></tr>
+    <tr><td>タブ</td><td><code>[[tabview]][[tab 名]]…[[/tabview]]</code></td><td><code>&lt;!-- tabview --&gt;</code>＋<code>## 名</code>＋<code>&lt;!-- /tabview --&gt;</code></td></tr>
+    <tr><td>ギャラリー</td><td><code>[[gallery]]\n: url…</code></td><td><code>&lt;!-- gallery --&gt;</code>＋<code>![]()</code>列＋<code>&lt;!-- /gallery --&gt;</code></td></tr>
+    <tr><td>目次</td><td><code>[[toc]]</code></td><td><code>[TOC]</code></td></tr>
+    <tr><td>脚注</td><td><code>[[footnote]]注[[/footnote]]</code>＋<code>[[footnoteblock]]</code></td><td><code>[^1]</code>＋文末<code>[^1]: 注</code></td></tr>
+    <tr><td>数式</td><td><code>[[math]]…[[/math]]</code> / <code>[[$ … $]]</code></td><td><code>$$…$$</code> / <code>$…$</code></td></tr>
+    <tr><td>コメント</td><td><code>[!-- … --]</code></td><td><code>&lt;!-- … --&gt;</code></td></tr>
+    <tr><td>埋め込み動画</td><td><code>[[embedvideo]]&lt;iframe&gt;…[[/embedvideo]]</code></td><td><code>&lt;iframe&gt;…</code></td></tr>
+    <tr><td>include/module等</td><td><code>[[include …]]</code> <code>[[module …]]</code>等</td><td>原文のまま保持（プレビューは枠表示）</td></tr>
+    <tr><td>InterWiki</td><td><code>[wikipedia:X 記事]</code> <code>[google:語]</code></td><td><code>[記事](https://en.wikipedia.org/wiki/X)</code> 等の実URL</td></tr>
+  </table>
+</div></div>
+<script>
+const $=id=>document.getElementById(id);
+const mdInput=$('mdInput'), wdInput=$('wdInput'), preview=$('preview'), pvTitle=$('pvTitle'), titleInput=$('pageTitle');
+let lock=false;
+
+/* ================= md -> wikidot ================= */
+function mdToWikidot(md){
+  let s=md.replace(/\r\n/g,'\n');
+  const stash=[];
+  const P=t=>{stash.push(t);return `\u0000P${stash.length-1}\u0000`;};
+  const inner=t=>mdToWikidot(t); // recursive for nested md in HTML containers
+  // fenced code -> [[code]]
+  s=s.replace(/```(\w*)\n([\s\S]*?)```/g,(m,lang,code)=>P(`[[code${lang?` type="${lang}"`:''}]]\n${code.replace(/\n$/,'')}\n[[/code]]`));
+  // inline code -> {{}}
+  s=s.replace(/`([^`\n]+)`/g,(m,c)=>P(`{{${c}}}`));
+  // Wikidot-native lines pasted into md (include/module/...): keep as-is
+  s=s.replace(/^[ \t]*\[\[(include|module|file|date|user|iftags)\b[^\n]*\]\][ \t]*$/gim,(m)=>P(m));
+  // <details> -> [[collapsible]]
+  s=s.replace(/<details>\s*<summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi,(m,sum,body)=>P(`[[collapsible show="${sum.trim()}"]]\n${inner(body.trim())}\n[[/collapsible]]`));
+  // <div align> -> [[=]] [[<]] [[>]] [[==]]
+  s=s.replace(/<div\s+align="(center|left|right|justify)">([\s\S]*?)<\/div>/gi,(m,a,body)=>{const t={center:'=',left:'<',right:'>',justify:'=='}[a.toLowerCase()];return P(`[[${t}]]\n${inner(body.trim())}\n[[/${t}]]`);});
+  s=s.replace(/<center>([\s\S]*?)<\/center>/gi,(m,b)=>P(`[[=]]\n${inner(b.trim())}\n[[/=]]`));
+  // generic <div ...> -> [[div ...]]
+  s=s.replace(/<div([^>]*)>([\s\S]*?)<\/div>/gi,(m,attr,body)=>P(`[[div${attr&&attr.trim()?' '+attr.trim():''}]]\n${inner(body.trim())}\n[[/div]]`));
+  // <img ...> -> [[image ...]]
+  s=s.replace(/<img([^>]*?)\/?>/gi,(m,attr)=>{
+    const g=n=>{const r=attr.match(new RegExp(n+'\\s*=\\s*"([^"]*)"','i'));return r?r[1]:'';};
+    const src=g('src'); if(!src) return m;
+    let ex=`[[image ${src}`; const alt=g('alt'),w=g('width'),h=g('height'),ti=g('title'),st=g('style'),lk=g('data-link');
+    if(alt)ex+=` alt="${alt}"`; if(ti)ex+=` title="${ti}"`; if(w)ex+=` width="${w}"`; if(h)ex+=` height="${h}"`; if(st)ex+=` style="${st}"`; if(lk)ex+=` link="${lk}"`;
+    return P(ex+']]');
+  });
+  // <ruby> -> ruby spans
+  s=s.replace(/<ruby>(.*?)<rt>(.*?)<\/rt>(.*?)<\/ruby>/gi,(m,a,rt,b)=>P(`[[span class="ruby"]]${a}[[span class="rt"]]${rt}[[/span]]${b}[[/span]]`));
+  // color/size/small/big spans
+  s=s.replace(/<span\s+style="color:([^";]+)"[^>]*>([\s\S]*?)<\/span>/gi,(m,c,t)=>P(`##${c.trim()}|${t}##`));
+  s=s.replace(/<span\s+style="font-size:([^";]+)"[^>]*>([\s\S]*?)<\/span>/gi,(m,c,t)=>P(`[[size ${c.trim()}]]${t}[[/size]]`));
+  s=s.replace(/<small>([\s\S]*?)<\/small>/gi,(m,t)=>P(`[[size smaller]]${t}[[/size]]`));
+  s=s.replace(/<big>([\s\S]*?)<\/big>/gi,(m,t)=>P(`[[size larger]]${t}[[/size]]`));
+  s=s.replace(/<span\s+style="background:[^"]*"[^>]*>([\s\S]*?)<\/span>/gi,(m,t)=>P(`[[span style="background:#fffd7a"]]${t}[[/span]]`));
+  s=s.replace(/<sup>([\s\S]*?)<\/sup>/gi,(m,t)=>P(`^^${t}^^`));
+  s=s.replace(/<sub>([\s\S]*?)<\/sub>/gi,(m,t)=>P(`,,${t},,`));
+  s=s.replace(/<u>([\s\S]*?)<\/u>/gi,(m,t)=>P(`__${t}__`));
+  // generic leftover <span ...> -> [[span ...]]
+  s=s.replace(/<span([^>]*)>([\s\S]*?)<\/span>/gi,(m,attr,t)=>P(`[[span${attr}]]${t}[[/span]]`));
+  // math $$..$$ block, $..$ inline (must contain letter/backslash/caret/brace to avoid prices)
+  s=s.replace(/\$\$([\s\S]*?)\$\$/g,(m,t)=>P(`[[math]]\n${t.trim()}\n[[/math]]`));
+  s=s.replace(/\$([^$\n]+?)\$/g,(m,t)=>/[A-Za-z\\^_{}]/.test(t)?P(`[[$ ${t} $]]`):m);
+  // footnotes [^id] + defs（定義行は改行ごと除去し、余分な空行を作らない）
+  const fdefs={};
+  s=s.replace(/^\[\^([^\]]+)\]:\s*(.+)$\n?/gm,(m,id,tx)=>{fdefs[id]=tx.trim();return '';});
+  s=s.replace(/\[\^([^\]]+)\]/g,(m,id)=>fdefs[id]!==undefined?P(`[[footnote]]${fdefs[id]}[[/footnote]]`):m);
+  // TOC（前方の空行を飲み込まない）
+  s=s.replace(/^[ \t]*(?:\[TOC\]|\[\[_TOC_\]\])[ \t]*$/gim,()=>P('[[toc]]'));
+  // tabview comment blocks -> [[tabview]]
+  s=s.replace(/<!--\s*tabview\s*-->([\s\S]*?)<!--\s*\/tabview\s*-->/gi,(m,blk)=>{
+    const secs=blk.trim().split(/\n(?=##\s+)/); let out='[[tabview]]';
+    secs.forEach(sec=>{const mt=sec.match(/^##\s+([^\n]+)\n?([\s\S]*)$/); if(mt) out+=`\n[[tab ${mt[1].trim()}]]\n${inner((mt[2]||'').trim())}\n[[/tab]]`; else if(sec.trim()) out+=`\n${inner(sec.trim())}`;});
+    return P(out+'\n[[/tabview]]');
+  });
+  // gallery comment blocks -> [[gallery]]
+  s=s.replace(/<!--\s*gallery([^>]*)-->([\s\S]*?)<!--\s*\/gallery\s*-->/gi,(m,attr,blk)=>{
+    const sz=(attr.match(/size="([^"]*)"/)||[])[1]; let out=`[[gallery${sz?` size="${sz}"`:''}]]`;
+    blk.trim().split('\n').forEach(ln=>{const im=ln.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/); if(im) out+=`\n: ${im[2]}${im[1]?` alt="${im[1]}"`:''}`;});
+    return P(out+'\n[[/gallery]]');
+  });
+  // align comment + image -> [[=image ...]] etc
+  s=s.replace(/<!--\s*align:(center|left|right)\s*-->\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gi,(m,a,alt,url)=>{
+    const pre={center:'=',left:'<',right:'>'}[a.toLowerCase()]; return P(`[[${pre}image ${url}${alt?` alt="${alt}"`:''}]]`);
+  });
+  // <a id/name> anchors -> [[# name]]
+  s=s.replace(/<a\s+(?:id|name)="([^"]+)"[^>]*>\s*<\/a>/gi,(m,n)=>P(`[[# ${n}]]`));
+  // <iframe> -> [[embedvideo]]
+  s=s.replace(/<iframe([\s\S]*?)<\/iframe>/gi,(m,inn)=>P(`[[embedvideo]]\n<iframe${inn}</iframe>\n[[/embedvideo]]`));
+  // images ![alt](url)
+  s=s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g,(m,alt,url,title)=>P(`[[image ${url}${alt?` alt="${alt}"`:''}${title?` title="${title}"`:''}]]`));
+  // links [t](url)
+  s=s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g,(m,t,url)=>{
+    if(url.startsWith('#')) return P(`[#${url.slice(1)} ${t}]`);
+    if(/^mailto:/i.test(url)) return P(`[${url.replace(/^mailto:/i,'')} ${t}]`);
+    return P(`[[[${url}|${t}]]]`);
+  });
+  // comments <!-- --> -> [!-- --] (leftovers)
+  s=s.replace(/<!--([\s\S]*?)-->/g,(m,c)=>P(`[!--${c}--]`));
+  // headings BEFORE lists (bullets no longer use '+', so headings are safe;
+  // and '#'-lists created below must not be eaten by the heading rule)
+  s=s.replace(/^(#{1,6})\s+(.+)$/gm,(m,h,t)=>'+'.repeat(h.length)+' '+t.trim());
+  // lists AFTER headings ([ \t]のみでインデント計測。前方の空行を飲み込まない)
+  s=s.replace(/^([ \t]*)[-*]\s+\[ \]\s+(.*)$/gm,(m,sp,t)=>'*'.repeat(Math.floor(sp.length/2)+1)+` [ ] ${t}`);
+  s=s.replace(/^([ \t]*)[-*]\s+\[x\]\s+(.*)$/gim,(m,sp,t)=>'*'.repeat(Math.floor(sp.length/2)+1)+` [X] ${t}`);
+  s=s.replace(/^([ \t]*)[-*]\s+(.*)$/gm,(m,sp,t)=>'*'.repeat(Math.floor(sp.length/2)+1)+` ${t}`);
+  s=s.replace(/^([ \t]*)\d+[.)]\s+(.*)$/gm,(m,sp,t)=>'#'.repeat(Math.floor(sp.length/2)+1)+` ${t}`);
+  // (alpha lists like "b. x" have no Wikidot equivalent: leave as-is)
+  // hr（前方の空行を飲み込まない）
+  s=s.replace(/^[ \t]*(---|\*\*\*|___)[ \t]*$/gm,'----');
+  // definition lists: term \n : def  -> : term : def
+  s=s.replace(/^(.+)\n:\s+(.+)$/gm,': $1 : $2');
+  // Discord spoiler ||x|| -> spoiler span (BEFORE tables: table '||' must not match)
+  s=s.replace(/\|\|([^|\n]+?)\|\|/g,(m,t)=>P(`[[span class="spoiler"]]${t}[[/span]]`));
+  // highlight ==x== -> highlight span (BEFORE tables)
+  s=s.replace(/==([^=\n]+)==/g,(m,t)=>P(`[[span style="background:#fffd7a"]]${t}[[/span]]`));
+  // tables md -> wikidot (needs header + separator row; [ \t]のみで行末空白を消費し、後続の空行は残す)
+  s=s.replace(/((?:^\|.*\|[ \t]*\n?)+)/gm,(tbl)=>{
+    const lines=tbl.trim().split('\n'); if(lines.length<2) return tbl;
+    if(!/^\|?[\s:\-|]+\|?\s*$/.test(lines[1])) return tbl;
+    const split=r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+    const head=split(lines[0]), rows=lines.slice(2).map(split);
+    let out=head.map(h=>`||~ ${h} `).join('')+'||\n';
+    rows.forEach(r=>{out+=r.map(c=>`|| ${c} `).join('')+'||\n';});
+    return out;
+  });
+  // bold-italic, bold, strike, italic
+  s=s.replace(/\*\*\*([^*]+)\*\*\*/g,'**//$1//**');
+  s=s.replace(/__([^_\n]+)__/g,'**$1**');
+  s=s.replace(/~~([^~\n]+)~~/g,'--$1--');
+  s=s.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g,'//$1//');
+  s=s.replace(/(?<!\w)_([^_\n]+)_(?!\w)/g,'//$1//');
+  // restore
+  s=s.replace(/\u0000P(\d+)\u0000/g,(m,k)=>stash[+k]);
+  return s;
+}
+
+/* ================= wikidot -> md ================= */
+function wikidotToMd(wd){
+  let s=wd.replace(/\r\n/g,'\n');
+  const stash=[]; const P=t=>{stash.push(t);return `\u0000Q${stash.length-1}\u0000`;};
+  const inner=t=>wikidotToMd(t);
+  // comments [!-- --] -> <!-- -->
+  s=s.replace(/\[!--([\s\S]*?)--\]/g,(m,c)=>P(`<!--${c}-->`));
+  // code blocks stash
+  s=s.replace(/\[\[code(?:[^\]]*type="([^"]*)")?(?:[^\]]*)\]\]\n?([\s\S]*?)\[\[\/code\]\]/gi,(m,lang,code)=>P('```'+(lang||'')+'\n'+code.replace(/\n$/,'')+'\n```'));
+  // [[html]] raw passthrough
+  s=s.replace(/\[\[html\]\]\n?([\s\S]*?)\[\[\/html\]\]/gi,(m,code)=>P(code.replace(/^\n|\n$/g,'')));
+  // [[embedvideo]] -> inner iframe
+  s=s.replace(/\[\[embedvideo\]\]\n?([\s\S]*?)\[\[\/embedvideo\]\]/gi,(m,code)=>P(code.trim()));
+  // math block/inline
+  s=s.replace(/\[\[math[^\]]*\]\]\n?([\s\S]*?)\[\[\/math\]\]/gi,(m,t)=>P(`$$\n${t.trim()}\n$$`));
+  s=s.replace(/\[\[\$\s*([\s\S]*?)\s*\$\]\]/g,(m,t)=>P(`$${t}$`));
+  // collapsible -> details (recursive; \n単発で余分な空行を作らない)
+  s=s.replace(/\[\[collapsible[^\]]*show="([^"]*)"[^\]]*\]\]\n?([\s\S]*?)\[\[\/collapsible\]\]/gi,(m,show,body)=>P(`<details>\n<summary>${show}</summary>\n${inner(body.trim())}\n</details>`));
+  s=s.replace(/\[\[(?:collapsible|foldable)([^\]]*)\]\]\n?([\s\S]*?)\[\[\/(?:collapsible|foldable)\]\]/gi,(m,at,body)=>P(`<details>\n<summary>開く</summary>\n${inner(body.trim())}\n</details>`));
+  // tabview -> comment markers + ## sections（\n単発）
+  s=s.replace(/\[\[tabview\]\]\n?([\s\S]*?)\[\[\/tabview\]\]/gi,(m,body)=>{
+    const tabs=[]; body.replace(/\[\[tab\s+([^\]]+)\]\]\n?([\s\S]*?)\[\[\/tab\]\]/gi,(mm,t,b)=>{tabs.push(`## ${t.trim()}\n${inner(b.trim())}`);return '';});
+    return P(`<!-- tabview -->\n${tabs.join('\n')}\n<!-- /tabview -->`);
+  });
+  // gallery -> comment markers + images（\n単発）
+  s=s.replace(/\[\[gallery([^\]]*)\]\]\n?([\s\S]*?)\[\[\/gallery\]\]/gi,(m,attr,body)=>{
+    const sz=(attr.match(/size="([^"]*)"/)||[])[1]; let out=`<!-- gallery${sz?` size="${sz}"`:''} -->`;
+    body.split('\n').forEach(ln=>{const im=ln.trim().replace(/^:\s*/, '').match(/^(\S+)(?:\s+alt="([^"]*)")?/); if(im&&im[1]&&!/^\[\[/.test(im[1])) out+=`\n![${im[2]||''}](${im[1]})`;});
+    return P(out+`\n<!-- /gallery -->`);
+  });
+  // quotes [[quote]] -> > lines (recursive inline later via pipeline: keep raw, prefix only)
+  s=s.replace(/\[\[quote(?:[^\]]*)\]\]\n?([\s\S]*?)\[\[\/quote\]\]/gi,(m,body)=>body.trim().split('\n').map(l=>'> '+l).join('\n'));
+  // alignment blocks -> div align (recursive; \n単発)
+  s=s.replace(/\[\[([<>=]|==)\]\]\n?([\s\S]*?)\[\[\/\1\]\]/g,(m,mk,body)=>{
+    const a={'=':'center','<':'left','>':'right','==':'justify'}[mk]; return P(`<div align="${a}">\n${inner(body.trim())}\n</div>`);
+  });
+  // generic div -> <div> (recursive; \n単発)
+  s=s.replace(/\[\[div([^\]]*)\]\]\n?([\s\S]*?)\[\[\/div\]\]/gi,(m,attr,body)=>{
+    const st=(attr.match(/style="([^"]*)"/)||[])[1];
+    if(st) return P(`<div style="${st}">\n${inner(body.trim())}\n</div>`);
+    return P(inner(body.trim()));
+  });
+  // [[size X]] -> big/small/span (recursive)
+  s=s.replace(/\[\[size\s+([^\]]+)\]\]([\s\S]*?)\[\[\/size\]\]/gi,(m,sz,body)=>{
+    const t=sz.trim().toLowerCase(), b=inner(body);
+    if(t==='larger'||t==='large'||t==='x-large'||t==='xx-large') return P(`<big>${b}</big>`);
+    if(t==='smaller'||t==='small'||t==='x-small'||t==='xx-small') return P(`<small>${b}</small>`);
+    return P(`<span style="font-size:${sz.trim()}">${b}</span>`);
+  });
+  // ruby -> <ruby> (must precede generic span)
+  s=s.replace(/\[\[span class="ruby"\]\](.*?)\[\[span class="rt"\]\](.*?)\[\[\/span\]\](.*?)\[\[\/span\]\]/gi,(m,a,rt,b)=>P(`<ruby>${a}<rt>${rt}</rt>${b}</ruby>`));
+  // spoiler class -> ||x||
+  s=s.replace(/\[\[span class="spoiler"\]\]([\s\S]*?)\[\[\/span\]\]/gi,(m,t)=>P(`||${t}||`));
+  // highlight span -> ==x==
+  s=s.replace(/\[\[span style="background:[^"]*"\]\]([\s\S]*?)\[\[\/span\]\]/gi,(m,t)=>P(`==${t}==`));
+  // color ##c|t## -> span
+  s=s.replace(/##([^|#\n]+)\|([^#\n]+?)##/g,(m,c,t)=>P(`<span style="color:${c.trim()}">${t}</span>`));
+  // generic span -> <span> (recursive inner for inline)
+  s=s.replace(/\[\[span([^\]]*)\]\]([\s\S]*?)\[\[\/span\]\]/gi,(m,attr,body)=>P(`<span${attr}>${inner(body)}</span>`));
+  // sup/sub inline stash
+  s=s.replace(/\^\^([^^\n]+?)\^\^/g,(m,t)=>P(`<sup>${t}</sup>`));
+  // sub ,,x,, : avoid clashing with commas in text? require word-ish
+  s=s.replace(/,,([^,\n]+?),,/g,(m,t)=>P(`<sub>${t}</sub>`));
+  // mono {{}} and literal @@ @@ -> backtick stash
+  s=s.replace(/\{\{([^}\n]+)\}\}/g,(m,c)=>P('`'+c+'`'));
+  s=s.replace(/@@([^@\n]+?)@@/g,(m,c)=>P('`'+c+'`'));
+  // escape @< >@ -> raw stash
+  s=s.replace(/@<([\s\S]*?)>@/g,(m,c)=>P(c));
+  // images with alignment prefixes
+  s=s.replace(/\[\[([=<>]|f[<>])?image\s+([^\s\]]+)([^\]]*)\]\]/gi,(m,pre,url,rest)=>{
+    const alt=((rest.match(/alt="([^"]*)"/)||[])[1]||''), ti=((rest.match(/title="([^"]*)"/)||[])[1]||''),
+      w=((rest.match(/width="([^"]*)"/)||[])[1]||''), h=((rest.match(/height="([^"]*)"/)||[])[1]||''),
+      st=((rest.match(/style="([^"]*)"/)||[])[1]||''), lk=((rest.match(/link="([^"]*)"/)||[])[1]||'');
+    let md;
+    if(!w&&!h&&!st&&!lk) md=`![${alt}](${url}${ti?` "${ti}"`:''})`;
+    else {md=`<img src="${url}"${alt?` alt="${alt}"`:''}${w?` width="${w}"`:''}${h?` height="${h}"`:''}${st?` style="${st}"`:''}${lk?` data-link="${lk}"`:''}>`;}
+    if(pre==='=') return P(`<!-- align:center -->\n\n${md}`);
+    if(pre==='<') return P(`<!-- align:left -->\n\n${md}`);
+    if(pre==='>') return P(`<!-- align:right -->\n\n${md}`);
+    if(pre==='f<'||pre==='f>') return P(md); // float: drop marker, keep image
+    return P(md);
+  });
+  // anchors [[# name]] -> <a id>
+  s=s.replace(/\[\[#\s*([^\]]+)\]\]/g,(m,n)=>P(`<a id="${n.trim()}"></a>`));
+  // toc -> [TOC]
+  s=s.replace(/\[\[toc\]\]/gi,()=>P('[TOC]'));
+  // footnotes FIRST (before links: refs [^n] must be hidden from the [url text] rule)
+  const fns=[];
+  s=s.replace(/\[\[footnote\]\]([\s\S]*?)\[\[\/footnote\]\]/gi,(m,t)=>{fns.push(t.trim());return P(`[^${fns.length}]`);});
+  if(fns.length){
+    // defs are appended RAW so inline markup inside gets converted by the pipeline below
+    const defs='\n\n'+fns.map((t,i)=>`[^${i+1}]: ${t}`).join('\n');
+    if(/\[\[footnoteblock\]\]/i.test(s)) s=s.replace(/\[\[footnoteblock\]\]/gi,defs.trim());
+    else s+=defs;
+  } else s=s.replace(/\[\[footnoteblock\]\]/gi,'');
+  // include/module/file/date/user/iftags: stash whole lines (they often contain spaces that confuse the link rule)
+  s=s.replace(/^[ \t]*\[\[(include|module|file|date|user|iftags)\b[^\n]*\]\][ \t]*$/gim,(m)=>P(m));
+  // interwiki -> real URLs
+  s=s.replace(/\[wikipedia:([^\s\]]+)\s+([^\]]+)\]/gi,(m,p,t)=>P(`[${t}](https://en.wikipedia.org/wiki/${p})`));
+  s=s.replace(/\[wikipedia:([^\]]+)\]/gi,(m,p)=>P(`[${p}](https://en.wikipedia.org/wiki/${p})`));
+  s=s.replace(/\[google:([^\s\]]+)(?:\s+([^\]]+))?\]/gi,(m,q,t)=>P(`[${t||q}](https://www.google.com/search?q=${q})`));
+  s=s.replace(/\[dictionary:([^\s\]]+)(?:\s+([^\]]+))?\]/gi,(m,q,t)=>P(`[${t||q}](https://www.dictionary.com/browse/${q})`));
+  // links [[[u|t]]] [[[u]]] [[u|t]] [#a t] [url text]
+  s=s.replace(/\[\[\[([^|\]]+)\|([^\]]+)\]\]\]/g,(m,u,t)=>P(`[${t}](${u.trim()})`));
+  s=s.replace(/\[\[\[([^\]]+)\]\]\]/g,(m,u)=>{u=u.trim(); if(u.startsWith('#'))return P(`[${u.slice(1)}](${u})`); return P(`[${u}](${u})`);});
+  s=s.replace(/\[\[([^|\[\]]+)\|([^\]]+)\]\]/g,(m,u,t)=>P(`[${t}](${u.trim()})`));
+  s=s.replace(/\[(\S+)\s+([^\]\n]+)\]/g,(m,u,t)=>{
+    if(u.startsWith('#')) return P(`[${t}](${u})`);
+    if(/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(u)) return P(`[${t}](mailto:${u})`);
+    return P(`[${t}](${u})`);
+  });
+  // advanced tables [[table]] -> keep as <table> HTML passthrough (build simple)
+  s=s.replace(/\[\[table([^\]]*)\]\]([\s\S]*?)\[\[\/table\]\]/gi,(m,attr,body)=>{
+    const st=(attr.match(/style="([^"]*)"/)||[])[1];
+    let h=`<table${st?` style="${st}"`:''}>\n`;
+    body.replace(/\[\[(?:row)\]\]([\s\S]*?)\[\[\/row\]\]/gi,(mm,rb)=>{
+      h+='<tr>'; rb.replace(/\[\[(hcell|cell)([^\]]*)\]\]([\s\S]*?)\[\[\/\1\]\]/gi,(mm2,k,at,cell)=>{
+        const tag=k==='hcell'?'th':'td';
+        const cs=(at.match(/colspan="(\d+)"/)||[])[1], rs=(at.match(/rowspan="(\d+)"/)||[])[1], cst=(at.match(/style="([^"]*)"/)||[])[1];
+        h+=`<${tag}${cs?` colspan="${cs}"`:''}${rs?` rowspan="${rs}"`:''}${cst?` style="${cst}"`:''}>${inner(cell.trim())}</${tag}>`; return '';});
+      h+='</tr>\n'; return '';});
+    return P(h+'</table>');
+  });
+  // leftover include/module/file/date/user/iftags/bibliography single tags: keep raw (passthrough)
+  // lists * -> -, # -> 1. (before headings)
+  s=s.replace(/^(\*+)\s+(.*)$/gm,(m,stars,t)=>'  '.repeat(stars.length-1)+`- ${t}`);
+  s=s.replace(/^(#+)\s+(.*)$/gm,(m,hash,t)=>{
+    if(/^#\w/.test(m)&&!/^#\s/.test(m)) return m; // safety (shouldn't happen)
+    return '  '.repeat(hash.length-1)+`1. ${t}`;
+  });
+  // headings + -> #
+  s=s.replace(/^(\+{1,6})\s+(.+)$/gm,(m,p,t)=>'#'.repeat(p.length)+' '+t.trim());
+  // hr
+  s=s.replace(/^----+\s*$/gm,'---');
+  // definition lists : t : d -> t\n: d
+  s=s.replace(/^:\s*(.+?)\s*:\s*(.+)$/gm,'$1\n: $2');
+  // simple tables || -> md（[ \t]のみで行末空白を消費し、後続の空行は残す）
+  s=s.replace(/((?:^\|\|.*\|\|[ \t]*\n?)+)/gm,(tbl)=>{
+    const lines=tbl.trim().split('\n');
+    const rows=lines.map(l=>{const cells=l.trim().replace(/^\|\||\|\|$/g,'').split('||').map(c=>c.replace(/^[~>]\s?/,'').trim());return cells;});
+    if(!rows.length) return tbl;
+    const w=Math.max(...rows.map(r=>r.length));
+    const head=rows[0], body=rows.slice(1);
+    let out='| '+head.join(' | ')+' |\n| '+head.map(()=>'---').join(' | ')+' |\n';
+    body.forEach(r=>{while(r.length<w)r.push('');out+='| '+r.join(' | ')+' |\n';});
+    return out;
+  });
+  // bold-italic, italic, underline, strike
+  s=s.replace(/\*\*\/\/([^/]+)\/\/\*\*/g,'***$1***');
+  s=s.replace(/(?<!:)\/\/([^\/\n]+?)\/\/(?![:/])/g,'*$1*');
+  s=s.replace(/__([^_\n]+)__/g,'<u>$1</u>');
+  s=s.replace(/(?<!-)--([^-][^-]*?)--(?!-)/g,'~~$1~~');
+  // restore
+  s=s.replace(/\u0000Q(\d+)\u0000/g,(m,k)=>stash[+k]);
+  return s;
+}
+
+/* ================= wikidot -> HTML preview ================= */
+function esc(h){return h.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function inlineFmt(t){
+  const st=[]; const P=x=>{st.push(x);return `\u0000I${st.length-1}\u0000`;};
+  t=esc(t);
+  // literal @@ @@ (no parse inside)
+  t=t.replace(/@@([^@]+?)@@/g,(m,c)=>P(`<code class="inline">${c}</code>`));
+  // escape @< >@
+  t=t.replace(/@&lt;([\s\S]*?)&gt;@/g,(m,c)=>P(c));
+  // links
+  t=t.replace(/\[\[\[([^|\]]+)\|([^\]]+)\]\]\]/g,(m,u,tx)=>P(`<a href="${u.trim()}" target="_blank" rel="noopener">${inlineFmt(tx)}</a>`));
+  t=t.replace(/\[\[\[([^\]]+)\]\]\]/g,(m,u)=>P(`<a href="${u.trim()}" target="_blank" rel="noopener">${u.trim()}</a>`));
+  t=t.replace(/\[\[([^|\[\]]+)\|([^\]]+)\]\]/g,(m,u,tx)=>P(`<a href="${u.trim()}" target="_blank" rel="noopener">${inlineFmt(tx)}</a>`));
+  t=t.replace(/\[#([^\s\]]+)\s+([^\]]+)\]/g,(m,a,tx)=>P(`<a href="#${a}">${inlineFmt(tx)}</a>`));
+  t=t.replace(/\[wikipedia:([^\s\]]+)\s+([^\]]+)\]/gi,(m,p,tx)=>P(`<a href="https://en.wikipedia.org/wiki/${p}" target="_blank">${tx}</a>`));
+  t=t.replace(/\[wikipedia:([^\]]+)\]/gi,(m,p)=>P(`<a href="https://en.wikipedia.org/wiki/${p}" target="_blank">${p}</a>`));
+  t=t.replace(/\[google:([^\s\]]+)(?:\s+([^\]]+))?\]/gi,(m,q,tx)=>P(`<a href="https://www.google.com/search?q=${q}" target="_blank">${tx||q}</a>`));
+  t=t.replace(/\[dictionary:([^\s\]]+)(?:\s+([^\]]+))?\]/gi,(m,q,tx)=>P(`<a href="https://www.dictionary.com/browse/${q}" target="_blank">${tx||q}</a>`));
+  // NOTE: image/size/span/math/mono BEFORE the generic [url text] rule,
+  // which would otherwise eat the second '[' of '[[span ...]]' etc.
+  // inline image
+  t=t.replace(/\[\[(?:[=<>]|f[<>])?image\s+([^\s\]]+)([^\]]*)\]\]/gi,(m,url,rest)=>{
+    const alt=((rest.match(/alt="([^"]*)"/)||[])[1]||''), w=((rest.match(/width="([^"]*)"/)||[])[1]||''), h=((rest.match(/height="([^"]*)"/)||[])[1]||'');
+    return P(`<img src="${url}" alt="${alt}"${w?` width="${w}"`:''}${h?` height="${h}"`:''}>`);
+  });
+  // math inline
+  t=t.replace(/\[\[\$\s*([\s\S]*?)\s*\$\]\]/g,(m,x)=>P(`<span class="math-inline">${x}</span>`));
+  // mono
+  t=t.replace(/\{\{([^}]+)\}\}/g,(m,c)=>P(`<code class="inline">${c}</code>`));
+  // size inline
+  t=t.replace(/\[\[size\s+([^\]]+)\]\]([\s\S]*?)\[\[\/size\]\]/gi,(m,sz,b)=>P(`<span style="font-size:${sz.trim()}">${inlineFmt(b)}</span>`));
+  // span inline (spoiler/ruby/highlight/generic)
+  t=t.replace(/\[\[span class="spoiler"\]\]([\s\S]*?)\[\[\/span\]\]/gi,(m,b)=>P(`<span class="spoiler">${inlineFmt(b)}</span>`));
+  t=t.replace(/\[\[span class="ruby"\]\](.*?)\[\[span class="rt"\]\](.*?)\[\[\/span\]\](.*?)\[\[\/span\]\]/gi,(m,a,rt,b)=>P(`<ruby>${inlineFmt(a)}<rt>${rt}</rt>${inlineFmt(b)}</ruby>`));
+  t=t.replace(/\[\[span class="rt"\]\]([\s\S]*?)\[\[\/span\]\]/gi,(m,b)=>P(`<rt>${b}</rt>`));
+  t=t.replace(/\[\[span([^\]]*)\]\]([\s\S]*?)\[\[\/span\]\]/gi,(m,attr,b)=>{
+    const st2=(attr.match(/style="([^"]*)"/)||[])[1], cl=(attr.match(/class="([^"]*)"/)||[])[1];
+    return P(`<span${cl?` class="${cl}"`:''}${st2?` style="${st2}"`:''}>${inlineFmt(b)}</span>`);
+  });
+  t=t.replace(/\[(\S+)\s+([^\]\n]+)\]/g,(m,u,tx)=>{
+    if(/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(u)) return P(`<a href="mailto:${u}">${inlineFmt(tx)}</a>`);
+    if(u.startsWith('#')) return P(`<a href="${u}">${inlineFmt(tx)}</a>`);
+    return P(`<a href="${u}" target="_blank" rel="noopener">${inlineFmt(tx)}</a>`);
+  });
+  // bare URL autolink (skip inside quotes/attrs)
+  t=t.replace(/(?<![\w=:"'\/|>])(https?:\/\/[^\s<\]|"']+)/g,(m,u)=>P(`<a href="${u}" target="_blank" rel="noopener">${u}</a>`));
+  // bare email
+  t=t.replace(/(?<![\w:>])([\w.+-]+@[\w-]+\.[\w.]+)/g,(m,e)=>P(`<a href="mailto:${e}">${e}</a>`));
+  // bold/italic/underline/strike/sup/sub/color
+  t=t.replace(/\*\*\/\/([^/]+)\/\/\*\*/g,(m,c)=>P(`<strong><em>${inlineFmt(c)}</em></strong>`));
+  t=t.replace(/\*\*([^*]+)\*\*/g,(m,c)=>P(`<strong>${inlineFmt(c)}</strong>`));
+  t=t.replace(/(?<!:)\/\/([^\/\n]+?)\/\//g,(m,c)=>P(`<em>${inlineFmt(c)}</em>`));
+  t=t.replace(/__([^_]+?)__/g,(m,c)=>P(`<u>${inlineFmt(c)}</u>`));
+  t=t.replace(/\^\^([^^\n]+?)\^\^/g,(m,c)=>P(`<sup>${inlineFmt(c)}</sup>`));
+  t=t.replace(/,,([^,\n]+?),,/g,(m,c)=>P(`<sub>${inlineFmt(c)}</sub>`));
+  t=t.replace(/##([^|#\n]+)\|([^#\n]+?)##/g,(m,c,x)=>P(`<span style="color:${c.trim()}">${inlineFmt(x)}</span>`));
+  t=t.replace(/(?<!-)--([^-\n][^-]*?)--(?!-)/g,(m,c)=>P(`<del>${inlineFmt(c)}</del>`));
+  // typography leftovers
+  t=t.replace(/``([\s\S]*?)''/g,'\u201c$1\u201d');
+  t=t.replace(/`([\s\S]*?)'/g,'\u2018$1\u2019');
+  t=t.replace(/&lt;&lt;\s*([\s\S]*?)\s*&gt;&gt;/g,'\u00ab$1\u00bb');
+  t=t.replace(/\.\.\./g,'\u2026');
+  t=t.replace(/(\s)--(\s)/g,'$1\u2014$2');
+  t=t.replace(/\u0000I(\d+)\u0000/g,(m,k)=>st[+k]);
+  return t;
+}
+function wikidotToHtml(wd){
+  let s=wd.replace(/\r\n/g,'\n');
+  const stash=[]; const P=t=>{stash.push(t);return `\u0000H${stash.length-1}\u0000`;};
+  // comments strip
+  s=s.replace(/\[!--[\s\S]*?--\]/g,'');
+  // footnotes collect
+  const fns=[];
+  s=s.replace(/\[\[footnote\]\]([\s\S]*?)\[\[\/footnote\]\]/gi,(m,t)=>{fns.push(t.trim());const n=fns.length;return P(`<sup id="fnref${n}"><a href="#fn${n}">[${n}]</a></sup>`);});
+  // code
+  s=s.replace(/\[\[code([^\]]*)\]\]\n?([\s\S]*?)\[\[\/code\]\]/gi,(m,attr,code)=>P(`<pre>${esc(code.replace(/\n$/,''))}</pre>`));
+  // html raw
+  s=s.replace(/\[\[html\]\]\n?([\s\S]*?)\[\[\/html\]\]/gi,(m,code)=>P(code));
+  // embedvideo raw
+  s=s.replace(/\[\[embedvideo\]\]\n?([\s\S]*?)\[\[\/embedvideo\]\]/gi,(m,code)=>P(code));
+  // math block
+  s=s.replace(/\[\[math[^\]]*\]\]\n?([\s\S]*?)\[\[\/math\]\]/gi,(m,t)=>P(`<div class="math">${esc(t.trim())}</div>`));
+  // collapsible
+  s=s.replace(/\[\[collapsible[^\]]*show="([^"]*)"[^\]]*\]\]\n?([\s\S]*?)\[\[\/collapsible\]\]/gi,(m,show,body)=>P(`<details class="wikidot-collapsible"><summary>${esc(show)||'開く'}</summary><div class="inner">${wikidotToHtml(body)}</div></details>`));
+  s=s.replace(/\[\[(?:collapsible|foldable)([^\]]*)\]\]\n?([\s\S]*?)\[\[\/(?:collapsible|foldable)\]\]/gi,(m,at,body)=>P(`<details class="wikidot-collapsible"><summary>開く</summary><div class="inner">${wikidotToHtml(body)}</div></details>`));
+  // quote
+  s=s.replace(/\[\[quote(?:[^\]]*)\]\]\n?([\s\S]*?)\[\[\/quote\]\]/gi,(m,body)=>P(`<blockquote>${wikidotToHtml(body)}</blockquote>`));
+  // tabview -> CSS radio tabs
+  s=s.replace(/\[\[tabview\]\]\n?([\s\S]*?)\[\[\/tabview\]\]/gi,(m,body)=>{
+    const tabs=[]; let k=0;
+    body.replace(/\[\[tab\s+([^\]]+)\]\]\n?([\s\S]*?)\[\[\/tab\]\]/gi,(mm,ti,b)=>{tabs.push({t:ti.trim(),b:wikidotToHtml(b.trim()),k:k++});return '';});
+    if(!tabs.length) return P(`<div class="include-box">[[tabview]] (empty)</div>`);
+    const uid='tb'+Math.floor(Math.random()*1e9);
+    let h=`<div class="wd-tabs">`;
+    tabs.forEach((tb,i)=>{h+=`<input type="radio" name="${uid}" id="${uid}_${i}"${i===0?' checked':''} style="display:none"><label for="${uid}_${i}">${esc(tb.t)}</label>`;});
+    tabs.forEach((tb,i)=>{h+=`<style>#${uid}_${i}:checked ~ #${uid}_p${i}{display:block}</style><div class="tabpane" id="${uid}_p${i}">${tb.b}</div>`;});
+    return P(h+'</div>');
+  });
+  // gallery
+  s=s.replace(/\[\[gallery([^\]]*)\]\]\n?([\s\S]*?)\[\[\/gallery\]\]/gi,(m,attr,body)=>{
+    let h='<div class="gallery-grid">'; let n=0;
+    body.split('\n').forEach(ln=>{const im=ln.trim().replace(/^:\s*/,'').match(/^(\S+)(?:\s+alt="([^"]*)")?/); if(im&&im[1]&&!/^\[\[/.test(im[1])){n++;h+=`<img src="${esc(im[1])}" alt="${esc(im[2]||'')}">`;}});
+    return P(h+'</div>'+(n?'':'(empty gallery)'));
+  });
+  // advanced tables
+  s=s.replace(/\[\[table([^\]]*)\]\]([\s\S]*?)\[\[\/table\]\]/gi,(m,attr,body)=>{
+    const st=(attr.match(/style="([^"]*)"/)||[])[1];
+    let h=`<table${st?` style="${esc(st)}"`:''}>\n`;
+    body.replace(/\[\[row\]\]([\s\S]*?)\[\[\/row\]\]/gi,(mm,rb)=>{
+      h+='<tr>'; rb.replace(/\[\[(hcell|cell)([^\]]*)\]\]([\s\S]*?)\[\[\/\1\]\]/gi,(mm2,k,at,cell)=>{
+        const tag=k==='hcell'?'th':'td';
+        const cs=(at.match(/colspan="(\d+)"/)||[])[1], rs=(at.match(/rowspan="(\d+)"/)||[])[1], cst=(at.match(/style="([^"]*)"/)||[])[1];
+        h+=`<${tag}${cs?` colspan="${cs}"`:''}${rs?` rowspan="${rs}"`:''}${cst?` style="${esc(cst)}"`:''}>${wikidotToHtml(cell.trim())}</${tag}>`; return '';});
+      h+='</tr>\n'; return '';});
+    return P(h+'</table>');
+  });
+  // alignment blocks
+  s=s.replace(/\[\[([<>=]|==)\]\]\n?([\s\S]*?)\[\[\/\1\]\]/g,(m,mk,body)=>{
+    const a={'=':'center','<':'left','>':'right','==':'justify'}[mk]; return P(`<div style="text-align:${a}">${wikidotToHtml(body.trim())}</div>`);
+  });
+  // generic div
+  s=s.replace(/\[\[div([^\]]*)\]\]\n?([\s\S]*?)\[\[\/div\]\]/gi,(m,attr,body)=>{
+    const st=(attr.match(/style="([^"]*)"/)||[])[1], cl=(attr.match(/class="([^"]*)"/)||[])[1];
+    return P(`<div${cl?` class="${esc(cl)}"`:''}${st?` style="${esc(st)}"`:''}>${wikidotToHtml(body.trim())}</div>`);
+  });
+  // bibliography
+  s=s.replace(/\[\[bibliography\]\]([\s\S]*?)\[\[\/bibliography\]\]/gi,(m,b)=>P(`<div class="include-box">bibliography: ${esc(b.trim().slice(0,200))}</div>`));
+  // include/module/file/date/user/iftags placeholders
+  s=s.replace(/^\s*(\[\[(?:include|module|file|date|user|iftags)[^\]]*\]\].*)$/gim,(m,ln)=>P(`<div class="include-box">${esc(ln.trim())}</div>`));
+  // anchor
+  s=s.replace(/^\s*\[\[#\s*([^\]]+)\]\]\s*$/gm,(m,n)=>P(`<a id="${esc(n.trim())}"></a>`));
+  // headings pre-scan for TOC
+  const heads=[]; s.replace(/^(\+{1,6})\s+(.+)$/gm,(m,p,t)=>{heads.push({lv:p.length,t:t.trim()});return m;});
+  s=s.replace(/\[\[toc\]\]/gi,()=>{
+    if(!heads.length) return P('<div class="toc-box">(目次: 見出しなし)</div>');
+    return P('<div class="toc-box"><b>目次</b><ul>'+heads.map((h,i)=>`<li style="margin-left:${(h.lv-1)*14}px"><a href="#toc${i}">${esc(h.t)}</a></li>`).join('')+'</ul></div>');
+  });
+  // footnoteblock
+  s=s.replace(/^\s*\[\[footnoteblock\]\]\s*$/gim,()=>P('FOOTNOTES'));
+  const lines=s.split('\n'); let html='',i=0,hi=0,listStack=[];
+  const flush=()=>{while(listStack.length)html+=listStack.pop()==='*'?'</ul>':'</ol>';};
+  while(i<lines.length){
+    let ln=lines[i];
+    if(/^\u0000H\d+\u0000$/.test(ln.trim())){flush();listStack=[];const h=stash[+ln.trim().slice(2,-1)];html+=(h==='FOOTNOTES'&&fns.length?`<div class="footnotes">${fns.map((f,n)=>`<div id="fn${n+1}">[${n+1}] ${inlineFmt(f)}</div>`).join('')}</div>\n`:h)+'\n';i++;continue;}
+    if(/^\s*$/.test(ln)){flush();listStack=[];i++;continue;}
+    let m;
+    if(m=ln.match(/^(\+{1,6})\s+(.*)/)){flush();listStack=[];const lv=m[1].length;html+=`<h${lv} id="toc${hi++}">${inlineFmt(m[2])}</h${lv}>\n`;i++;continue;}
+    if(m=ln.match(/^=\s+(.*)/)){flush();listStack=[];html+=`<div style="text-align:center">${inlineFmt(m[1])}</div>\n`;i++;continue;}
+    if(/^\s*----\s*$/.test(ln)){flush();listStack=[];html+='<hr>\n';i++;continue;}
+    if(/^\|\|.*\|\|/.test(ln.trim())){
+      flush();listStack=[];const rows=[];
+      while(i<lines.length&&/^\|\|.*\|\|/.test(lines[i].trim())){rows.push(lines[i].trim());i++;}
+      html+='<table>\n';
+      rows.forEach((r,ri)=>{const cells=r.replace(/^\|\||\|\|$/g,'').split('||');
+        html+='<tr>'+cells.map(c=>{const isH=/^\s*[~]/.test(c);c=c.replace(/^\s*[~>]\s?/,'');const tag=(ri===0||isH)?'th':'td';return `<${tag}>${inlineFmt(c.trim())}</${tag}>`;}).join('')+'</tr>\n';});
+      html+='</table>\n';continue;
+    }
+    if(m=ln.match(/^(\*+|#+)\s+(.*)/)){
+      const ch=m[1][0],n=m[1].length;
+      while(listStack.length>n)html+=listStack.pop()==='*'?' </ul>':'</ol>';
+      while(listStack.length<n){html+=ch==='*'?' <ul>':'<ol>';listStack.push(ch);}
+      if(listStack[listStack.length-1]!==ch){html+=listStack.pop()==='*'?' </ul>':'</ol>';html+=ch==='*'?' <ul>':'<ol>';listStack.push(ch);}
+      html+=`<li>${inlineFmt(m[2])}</li>\n`;i++;continue;
+    }
+    if(m=ln.match(/^>\s?(.*)/)){
+      flush();listStack=[];const qs=[];
+      while(i<lines.length&&/^>\s?/.test(lines[i])){qs.push(lines[i].replace(/^>\s?/,''));i++;}
+      html+=`<blockquote>${qs.map(inlineFmt).join('<br>')}</blockquote>\n`;continue;
+    }
+    if(m=ln.match(/^:\s*(.+?)\s*:\s*(.+)$/)){
+      flush();listStack=[];html+=`<dl><dt>${inlineFmt(m[1])}</dt><dd>${inlineFmt(m[2])}</dd></dl>\n`;i++;continue;
+    }
+    if(m=ln.match(/^\[\[(?:[=<>]|f[<>])?image\s+([^\s\]]+)([^\]]*)\]\]/i)){
+      flush();listStack=[];
+      const rest=m[2]||'';
+      const alt=((rest.match(/alt="([^"]*)"/)||[])[1]||''), w=((rest.match(/width="([^"]*)"/)||[])[1]||''), h=((rest.match(/height="([^"]*)"/)||[])[1]||''), lk=((rest.match(/link="([^"]*)"/)||[])[1]||'');
+      const img=`<img src="${esc(m[1])}" alt="${esc(alt)}"${w?` width="${esc(w)}"`:''}${h?` height="${esc(h)}"`:''}>`;
+      const full=ln.trim();
+      const pre=(full.match(/^\[\[([=<>]|f[<>])?image/)||[])[1]||'';
+      const wrap=a=>a==='='?`<div style="text-align:center">${img}</div>`:a==='<'?`<div style="text-align:left">${img}</div>`:a==='>'?`<div style="text-align:right">${img}</div>`:`<div style="float:${a==='f<'?'left':'right'};margin:0 1em 1em 0">${img}</div>`;
+      html+=`<p>${lk?`<a href="${esc(lk)}">${img}</a>`:(pre?wrap(pre):img)}</p>\n`;i++;continue;
+    }
+    if(/^\[\[(?!\[)(?!image\b)(?!span\b)(?!size\b)(?!div\b)(?!tab\b)(?!row\b)(?!cell\b)(?!hcell\b).+?\]\]/.test(ln.trim())&&!/^\[\[([^|\[\]]+\|[^\]]+)\]\]/.test(ln.trim())&&!/^\[\[#/.test(ln.trim())){
+      flush();listStack=[];html+=`<div class="include-box">${esc(ln.trim())}</div>\n`;i++;continue;
+    }
+    flush();listStack=[];
+    const para=[];
+    // ブロック級 [[tag]] で始まる行だけ段落を区切る。span/size/2連リンクはインライン要素として段落に含める
+    const isBlockTag=ln=>/^\[\[(?!\[)(?!image\b)(?!span\b)(?!size\b)/.test(ln.trim())&&!/^\[\[([^|\[\]]+\|[^\]]+)\]\]/.test(ln.trim());
+    while(i<lines.length&&lines[i].trim()!==''&&!/^(\+{1,6}\s|\*+\s|#+\s|\|\|.*\|\||\s*----|= |>|: .* :|\u0000H\d+\u0000)/.test(lines[i])&&!isBlockTag(lines[i])){para.push(lines[i]);i++;}
+    if(para.length)html+=`<p>${para.map(inlineFmt).join('<br>')}</p>\n`;
+    else{html+=`<p>${inlineFmt(lines[i])}</p>\n`;i++;}
+  }
+  while(listStack.length)html+=listStack.pop()==='*'?'</ul>':'</ol>';
+  html=html.replace(/\u0000H(\d+)\u0000/g,(m,k)=>stash[+k]);
+  if(fns.length&&!/class="footnotes"/.test(html)) html+=`<div class="footnotes">${fns.map((f,n)=>`<div id="fn${n+1}">[${n+1}] ${inlineFmt(f)}</div>`).join('')}</div>`;
+  return html||'<p style="color:#999">ここにプレビューを表示。</p>';
+}
+
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',1600);}
+function updateCounts(){
+  $('mdCount').textContent=mdInput.value.length+' 文字';
+  $('wdCount').textContent=wdInput.value.length+' 文字';
+  // プレビュータイトルは入力欄の内容のみで表示（見出しとは連動しない）。空欄でも赤線は残す
+  pvTitle.textContent=titleInput.value;
+}
+function render(from){
+  if(lock)return; lock=true;
+  try{
+    if(from==='md'){wdInput.value=mdToWikidot(mdInput.value);}
+    else{mdInput.value=wikidotToMd(wdInput.value);}
+    preview.innerHTML=wikidotToHtml(wdInput.value);
+    updateCounts();
+  }finally{lock=false;}
+}
+mdInput.addEventListener('input',()=>render('md'));
+wdInput.addEventListener('input',()=>render('wd'));
+// プレビュータイトル入力欄: 表示のみ変更（両入力欄の見出しには触れない）
+titleInput.addEventListener('input',()=>{pvTitle.textContent=titleInput.value;});
+function copyText(t,msg){navigator.clipboard.writeText(t).then(()=>toast(msg)).catch(()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast(msg);});}
+$('mdCopy').onclick=()=>copyText(mdInput.value,'mdをコピーしました');
+$('wdCopy').onclick=()=>copyText(wdInput.value,'Wikidotをコピーしました');
+function dl(name,text){const b=new Blob([text],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+$('mdSave').onclick=()=>dl('draft.md',mdInput.value);
+$('wdSave').onclick=()=>dl('draft.txt',wdInput.value);
+$('btnClear').onclick=async()=>{
+  if(!await askConfirm('編集中の内容がクリアされます。宜しいですか？'))return;
+  mdInput.value='';wdInput.value='';preview.innerHTML=wikidotToHtml('');updateCounts();
+};
+$('btnHelp').onclick=()=>{$('helpOverlay').style.display='flex';};
+$('btnHelpClose').onclick=()=>{$('helpOverlay').style.display='none';};
+$('helpOverlay').onclick=e=>{if(e.target.id==='helpOverlay')e.target.style.display='none';};
+// このソフトウェアについて（画面内モーダル: ネイティブダイアログの警告音を避ける）
+$('aboutClose').onclick=()=>{$('aboutOverlay').style.display='none';};
+$('aboutOverlay').onclick=e=>{if(e.target.id==='aboutOverlay')e.target.style.display='none';};
+// Electronメインプロセスからの要求（ブラウザ表示時は appApi が無いため何もしない）
+if(window.appApi){
+  let closeAsking=false;
+  window.appApi.onConfirmClose(()=>{ if(closeAsking)return; closeAsking=true;
+    askConfirm('終了しても良いですか？').then(ok=>{closeAsking=false;window.appApi.closeResponse(ok);}); });
+  window.appApi.onShowAbout(()=>{ $('aboutOverlay').style.display='flex'; });
+}
+$('fileInput').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>{mdInput.value=String(r.result);render('md');toast(f.name+' を読み込みました');};r.readAsText(f,'UTF-8');e.target.value='';
+});
+$('fileInputTxt').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>{wdInput.value=String(r.result);render('wd');toast(f.name+' を読み込みました');};r.readAsText(f,'UTF-8');e.target.value='';
+});
+// はい/いいえ確認モーダル
+function askConfirm(msg){return new Promise(resolve=>{
+  $('confirmMsg').textContent=msg;
+  const ov=$('confirmOverlay');ov.style.display='flex';
+  const done=v=>{ov.style.display='none';$('confirmYes').onclick=$('confirmNo').onclick=null;document.removeEventListener('keydown',esc);resolve(v);};
+  const esc=e=>{if(e.key==='Escape')done(false);};
+  document.addEventListener('keydown',esc);
+  $('confirmYes').onclick=()=>done(true);
+  $('confirmNo').onclick=()=>done(false);
+});}
+$('btnSample').onclick=async()=>{
+  if(!await askConfirm('編集中の内容がクリアされます。宜しいですか？'))return;
+  // 対応構文サンプル（指定テキストをそのまま設定。ブロック単位で対応）
+  const mdSample=[
+  '# 見出し1',
+  '',
+  '**太字**、*斜体*、~~取消線~~、<u>下線</u>、`code`',
+  '',
+  '<sup>上付き</sup>、<sub>下付き</sub>、==ハイライト==、||スポイラー||',
+  '',
+  '<span style="color:red">赤文字</span>、<big>大文字</big>、<ruby>漢字<rt>かんじ</rt></ruby>',
+  '',
+  '[SCP-JP](https://scp-jp.wikidot.com/)、[内部](#見出し)、[メール](mailto:test@example.com)',
+  '',
+  '![収容風景](https://example.com/img.jpg)',
+  '',
+  '- 箇条書き',
+  '  - ネスト',
+  '1. 番号付き',
+  '',
+  '用語',
+  ': 定義',
+  '',
+  '> 引用文',
+  '---',
+  '[TOC]',
+  '',
+  '<!-- メモ -->',
+  '',
+  '<a id="here"></a>',
+  '[ジャンプ](#here)',
+  '',
+  '[[include component:image-block name=url]]',
+  '',
+  '```python',
+  'print("テスト")',
+  '```',
+  '',
+  '$$',
+  'E = mc^2',
+  '$$',
+  '',
+  '<details><summary>折りたたみ</summary>本文</details>',
+  '',
+  '<div align="center">',
+  '中央寄せテキスト',
+  '</div>',
+  '',
+  '<iframe src="https://www.youtube.com/embed/xxxx"></iframe>',
+  '',
+  '| 名前 | 値 |',
+  '| --- | --- |',
+  '| A | 1 |',
+  '',
+  '脚注付きの文[^1]',
+  '[^1]: 脚注の内容',
+  '',
+  '<!-- tabview -->',
+  '## タブ1',
+  '内容1',
+  '## タブ2',
+  '内容2',
+  '<!-- /tabview -->',
+  '',
+  '<!-- gallery -->',
+  '![a](https://example.com/a.jpg)',
+  '![b](https://example.com/b.jpg)',
+  '<!-- /gallery -->'
+  ].join('\n');
+  const wdSample=[
+  '+ 見出し1',
+  '',
+  '**太字**、//斜体//、--取消線--、__下線__、{{code}}',
+  '',
+  '^^上付き^^、,,下付き,,、[[span style="background:#fffd7a"]]ハイライト[[/span]]、[[span class="spoiler"]]スポイラー[[/span]]',
+  '',
+  '##red|赤文字##、[[size larger]]大文字[[/size]]、[[span class="ruby"]]漢字[[span class="rt"]]かんじ[[/span]][[/span]]',
+  '',
+  '[[[https://scp-jp.wikidot.com/|SCP-JP]]]、[#見出し 内部]、[test@example.com メール]',
+  '',
+  '[[image https://example.com/img.jpg alt="収容風景"]]',
+  '',
+  '* 箇条書き',
+  '** ネスト',
+  '# 番号付き',
+  '',
+  ': 用語 : 定義',
+  '',
+  '> 引用文',
+  '----',
+  '[[toc]]',
+  '',
+  '[!-- メモ --]',
+  '',
+  '[[# here]]',
+  '[#here ジャンプ]',
+  '',
+  '[[include component:image-block name=url]]',
+  '',
+  '[[code type="python"]]',
+  'print("テスト")',
+  '[[/code]]',
+  '',
+  '[[math]]',
+  'E = mc^2',
+  '[[/math]]',
+  '',
+  '[[collapsible show="折りたたみ"]]',
+  '本文',
+  '[[/collapsible]]',
+  '',
+  '[[=]]',
+  '中央寄せテキスト',
+  '[[/=]]',
+  '',
+  '[[embedvideo]]',
+  '<iframe src="https://www.youtube.com/embed/xxxx"></iframe>',
+  '[[/embedvideo]]',
+  '',
+  '||~ 名前 ||~ 値 ||',
+  '|| A || 1 ||',
+  '',
+  '脚注付きの文[[footnote]]脚注の内容[[/footnote]]',
+  '',
+  '[[tabview]]',
+  '[[tab タブ1]]',
+  '内容1',
+  '[[/tab]]',
+  '[[tab タブ2]]',
+  '内容2',
+  '[[/tab]]',
+  '[[/tabview]]',
+  '',
+  '[[gallery]]',
+  ': https://example.com/a.jpg alt="a"',
+  ': https://example.com/b.jpg alt="b"',
+  '[[/gallery]]'
+  ].join('\n');
+  mdInput.value=mdSample;
+  wdInput.value=wdSample;
+  preview.innerHTML=wikidotToHtml(wdInput.value);
+  updateCounts();
+  toast('対応構文サンプルを挿入しました');
+};
+['mdInput','wdInput'].forEach(id=>{
+  $(id).addEventListener('dragover',e=>e.preventDefault());
+  $(id).addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$(id).value=String(r.result);render(id==='mdInput'?'md':'wd');};r.readAsText(f,'UTF-8');});
+});
+// 可変スプリッター（本番仕様の先取り: 境界ドラッグで各欄サイズ変更）
+(()=>{
+  const left=$('left'), mdPane=$('mdPane'), dv=$('dividerV'), dh=$('dividerH');
+  const makeDrag=(el,onMove)=>{el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId);}catch(_){}
+    let lx=e.clientX,ly=e.clientY;
+    const move=ev=>{onMove(ev.clientX-lx,ev.clientY-ly);lx=ev.clientX;ly=ev.clientY;};
+    const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);};
+    el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);});};
+  makeDrag(dv,(dx,dy)=>{let w=left.getBoundingClientRect().width+dx;
+    w=Math.max(280,Math.min(window.innerWidth*0.75,w));left.style.width=w+'px';});
+  makeDrag(dh,(dx,dy)=>{let h=mdPane.getBoundingClientRect().height+dy;
+    const total=left.clientHeight-7;h=Math.max(120,Math.min(total-120,h));mdPane.style.height=h+'px';});
+})();
+// 初期表示: md初期値からWikidot・プレビューを生成
+render('md');
+</script>
+</body>
+</html>
